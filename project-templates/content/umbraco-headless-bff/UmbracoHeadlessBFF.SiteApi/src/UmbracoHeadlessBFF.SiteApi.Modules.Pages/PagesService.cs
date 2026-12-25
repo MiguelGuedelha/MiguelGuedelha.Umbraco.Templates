@@ -240,7 +240,13 @@ internal sealed class PagesService : IPagesService
             return response.Content;
         }
 
-        var tags = new List<string> { CachingConstants.SiteApi.Tags.Pages, homepageId.ToString(), culture };
+        var tags = new List<string>
+        {
+            CachingConstants.SiteApi.Tags.Pages,
+            CachingConstants.SiteApi.Tags.PageLists,
+            homepageId.ToString(),
+            culture
+        };
 
         if (fetch is not null)
         {

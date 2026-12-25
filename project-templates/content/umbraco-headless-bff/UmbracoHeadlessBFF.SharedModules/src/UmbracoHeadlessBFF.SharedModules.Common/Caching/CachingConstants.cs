@@ -17,13 +17,15 @@ public static class CachingConstants
             public const string Sitemaps = "sitemaps";
             public const string Pages = "pages";
             public const string Redirects = "redirects";
+            public const string PageLists = "page-lists";
 
             public static readonly string[] GlobalTags =
             [
                 Sites,
                 Sitemaps,
                 Robots,
-                Redirects
+                Redirects,
+                PageLists
             ];
         }
     }
