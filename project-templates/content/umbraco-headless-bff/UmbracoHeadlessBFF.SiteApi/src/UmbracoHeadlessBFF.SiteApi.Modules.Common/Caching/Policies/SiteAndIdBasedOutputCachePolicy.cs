@@ -59,6 +59,12 @@ public sealed class SiteAndIdBasedOutputCachePolicy : SiteApiOutputCachePolicyBa
     public ValueTask ServeResponseAsync(OutputCacheContext context, CancellationToken cancellation)
     {
         ServeResponseBaseAsync(context);
+
+        if (!context.AllowCacheStorage)
+        {
+            return ValueTask.CompletedTask;
+        }
+
         try
         {
             var siteResolutionContext = context.HttpContext.RequestServices.GetRequiredService<SiteResolutionContext>();
