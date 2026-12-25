@@ -499,3 +499,6 @@ local-data/
 #app setting schemas
 appsettings*.schema.json
 umbraco-package-schema.json
+
+# local Claude Code files
+.claude/code-review-report.md
