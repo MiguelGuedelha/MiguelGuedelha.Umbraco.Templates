@@ -96,7 +96,7 @@ try
 
     app.UseCorrelationSharedModules();
 
-    if (!app.Environment.IsProduction())
+    if (!app.Environment.IsProd())
     {
         app.UseSwagger();
         app.MapScalarApiReference(options =>

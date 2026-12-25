@@ -93,7 +93,7 @@ app.UseAuthorization();
 
 app.MapDefaultEndpoints();
 
-if (!app.Environment.IsProduction())
+if (!app.Environment.IsProd())
 {
     app.MapScalarApiReference(options =>
     {
