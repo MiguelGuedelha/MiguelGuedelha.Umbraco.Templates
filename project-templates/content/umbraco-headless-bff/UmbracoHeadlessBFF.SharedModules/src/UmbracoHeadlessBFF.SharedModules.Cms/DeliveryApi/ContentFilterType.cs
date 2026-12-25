@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 
 namespace UmbracoHeadlessBFF.SharedModules.Cms.DeliveryApi;
 
@@ -52,7 +53,8 @@ public sealed record ContentFilterType
 
     public override string ToString()
     {
-        return string.Format(SToStringTemplate, s_optionsStringMap[_filterType], _negate ? '!' : string.Empty, _dateOnlyValue is null ? _stringValue : _dateOnlyValue);
+        var value = _dateOnlyValue?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? _stringValue;
+        return string.Format(SToStringTemplate, s_optionsStringMap[_filterType], _negate ? '!' : string.Empty, value);
     }
 
     public enum Options
