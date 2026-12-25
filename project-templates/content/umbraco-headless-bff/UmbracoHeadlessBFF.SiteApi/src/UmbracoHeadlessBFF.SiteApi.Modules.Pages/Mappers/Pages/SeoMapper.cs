@@ -1,5 +1,6 @@
 using UmbracoHeadlessBFF.SharedModules.Cms.DeliveryApi.Pages;
 using UmbracoHeadlessBFF.SharedModules.Cms.DeliveryApi.Pages.Compositions;
+using UmbracoHeadlessBFF.SharedModules.Common.Strings;
 using UmbracoHeadlessBFF.SiteApi.Modules.Common.Cms.SiteResolution;
 using UmbracoHeadlessBFF.SiteApi.Modules.Pages.Mappers.BuildingBlocks;
 using UmbracoHeadlessBFF.SiteApi.Modules.Pages.Models.Pages;
@@ -50,7 +51,7 @@ internal sealed class SeoMapper : ISeoMapper
 
         return new()
         {
-            CanonicalUrl = new Uri(new(canonical), _siteResolutionContext.Path).ToString(),
+            CanonicalUrl = new Uri(new(canonical), _siteResolutionContext.Path.SanitisePath()).ToString(),
             MetaTitle = titlePrefix is null ? model.MetaTitle : $"{titlePrefix}{model.MetaTitle}",
             MetaDescription = model.MetaDescription,
             MetaImage = mappedMetaImage?.Src,
