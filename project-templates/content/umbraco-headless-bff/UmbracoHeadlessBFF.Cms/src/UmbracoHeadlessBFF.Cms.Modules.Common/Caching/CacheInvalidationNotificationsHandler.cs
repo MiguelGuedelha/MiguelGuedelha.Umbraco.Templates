@@ -14,17 +14,14 @@ internal sealed class CacheInvalidationNotificationsHandler :
     INotificationAsyncHandler<MediaCacheRefresherNotification>
 {
     private readonly IContentService _contentService;
-    private readonly IMediaService _mediaService;
     private readonly IFusionCache _siteApiFusionCache;
     private readonly IFusionCache _cmsOutputCache;
 
     public CacheInvalidationNotificationsHandler(
         IContentService contentService,
-        IMediaService mediaService,
         IFusionCacheProvider fusionCacheProvider)
     {
         _contentService = contentService;
-        _mediaService = mediaService;
         _siteApiFusionCache = fusionCacheProvider.GetCache(CachingConstants.SiteApi.CacheName);
         _cmsOutputCache = fusionCacheProvider.GetCache(CachingConstants.Cms.OutputCacheName);
     }
@@ -50,7 +47,7 @@ internal sealed class CacheInvalidationNotificationsHandler :
 
             if (content is null)
             {
-                break;
+                continue;
             }
 
             items.Add(content.Key.ToString());
@@ -106,50 +103,13 @@ internal sealed class CacheInvalidationNotificationsHandler :
             return;
         }
 
-        var items = new List<string>();
-
-        foreach (var payload in payloads.Where(x => x.ChangeTypes is not TreeChangeTypes.Remove and not TreeChangeTypes.None))
+        if (!payloads.Any(x => x.ChangeTypes is not TreeChangeTypes.Remove and not TreeChangeTypes.None))
         {
-            if (payload.ChangeTypes is TreeChangeTypes.RefreshAll)
-            {
-                items = null;
-                break;
-            }
-
-            var media = _mediaService.GetById(payload.Id);
-
-            if (media is null)
-            {
-                break;
-            }
-
-            items.Add(media.Key.ToString());
-
-            var changeType = payload.ChangeTypes;
-
-            if (changeType != TreeChangeTypes.RefreshBranch)
-            {
-                continue;
-            }
-
-            var descendants = _mediaService
-                .GetPagedDescendants(media.Id, 0, int.MaxValue, out _)
-                .Select(x => x.Key.ToString());
-
-            items.AddRange(descendants);
+            return;
         }
 
+        // Cached entries don't record which media they embed, so any of them could be stale
         await _cmsOutputCache.ClearAsync(token: cancellationToken);
-
-        if (items is null)
-        {
-            await _siteApiFusionCache.RemoveByTagAsync(CachingConstants.SiteApi.Tags.Media, token: cancellationToken);
-        }
-        else
-        {
-            await _siteApiFusionCache.RemoveByTagAsync(items, token: cancellationToken);
-        }
-
-        await _siteApiFusionCache.RemoveByTagAsync(CachingConstants.SiteApi.Tags.GlobalTags, token: cancellationToken);
+        await _siteApiFusionCache.ClearAsync(token: cancellationToken);
     }
 }
