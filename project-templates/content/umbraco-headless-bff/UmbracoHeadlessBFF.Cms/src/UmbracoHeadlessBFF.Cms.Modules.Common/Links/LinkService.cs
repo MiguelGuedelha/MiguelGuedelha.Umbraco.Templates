@@ -53,9 +53,14 @@ public sealed class LinkService
 
         var route = _publishedUrlProvider.GetUrl(item, UrlMode.Absolute, culture: culture, current: domainUri);
 
+        if (route.Equals("#"))
+        {
+            return null;
+        }
+
         if (domainUri is null)
         {
-            return route.Equals("#") ? null : new(route);
+            return new(route);
         }
 
         var routeUri = new Uri(route);
