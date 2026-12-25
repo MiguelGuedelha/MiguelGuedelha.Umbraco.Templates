@@ -24,17 +24,6 @@ public sealed class SiteResolutionMiddleware : IMiddleware
         _siteResolutionContext.IsPreview = isPreview;
         _siteResolutionContext.PreviewToken = previewToken.ToString();
 
-        var site = await _siteResolutionService.ResolveSite();
-
-        if (site is null)
-        {
-            await next(context);
-            return;
-        }
-
-        _siteResolutionContext.SiteId = site.Value.SiteId;
-        _siteResolutionContext.Site = site.Value.SiteDefinition;
-
         var hasSiteHost = context.Request.Headers.TryGetValue(CorrelationConstants.Headers.SiteHost, out var siteHost);
         if (hasSiteHost)
         {
@@ -45,6 +34,20 @@ public sealed class SiteResolutionMiddleware : IMiddleware
         if (hasSitePath)
         {
             _siteResolutionContext.Path = sitePath.ToString();
+        }
+
+        if (context.GetEndpoint()?.Metadata.GetMetadata<SkipSiteResolutionMetadata>() is not null)
+        {
+            await next(context);
+            return;
+        }
+
+        var site = await _siteResolutionService.ResolveSite();
+
+        if (site is not null)
+        {
+            _siteResolutionContext.SiteId = site.Value.SiteId;
+            _siteResolutionContext.Site = site.Value.SiteDefinition;
         }
 
         await next(context);

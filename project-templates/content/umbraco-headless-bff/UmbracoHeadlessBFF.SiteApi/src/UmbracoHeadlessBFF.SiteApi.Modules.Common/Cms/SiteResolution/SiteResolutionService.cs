@@ -56,6 +56,21 @@ public sealed class SiteResolutionService
             : throw new SiteApiException(StatusCodes.Status404NotFound, "No site found");
     }
 
+    public async Task<IReadOnlyCollection<(SiteDefinition Site, SiteDefinitionDomain Domain)>> GetSitesByDomain(string domain)
+    {
+        var sites = await GetSitesInternal();
+
+        return sites.Values
+            .SelectMany(site => site.Domains
+                .Where(x => x.Domain.Equals(domain, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase)
+                .Take(1)
+                .Select(x => (Site: site, Domain: x)))
+            .OrderBy(x => x.Domain.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.Site.CultureInfo, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     public async Task<IReadOnlyCollection<SiteDefinition>> GetAlternateSites(SiteDefinition site)
     {
         var sites = await GetSitesInternal();

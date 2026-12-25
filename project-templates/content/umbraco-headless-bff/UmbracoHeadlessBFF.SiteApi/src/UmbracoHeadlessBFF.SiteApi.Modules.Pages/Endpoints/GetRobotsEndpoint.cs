@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Refit;
 using UmbracoHeadlessBFF.SharedModules.Cms.DeliveryApi.Pages;
 using UmbracoHeadlessBFF.SharedModules.Cms.Robots;
+using UmbracoHeadlessBFF.SharedModules.Cms.SiteResolution;
 using UmbracoHeadlessBFF.SharedModules.Common.Caching;
 using UmbracoHeadlessBFF.SiteApi.Modules.Common.Caching;
 using UmbracoHeadlessBFF.SiteApi.Modules.Common.Caching.Policies;
@@ -32,7 +33,8 @@ internal static class GetRobotsEndpoint
             builder
                 .MapGet("/robots", Handle)
                 .MapToApiVersion(EndpointConstants.Versions.V1)
-                .CacheOutput(SiteAndPathBasedOutputCachePolicy.PolicyName);
+                .WithMetadata(new SkipSiteResolutionMetadata())
+                .CacheOutput(DomainAndPathBasedOutputCachePolicy.PolicyName);
 
             return builder;
         }
@@ -53,22 +55,53 @@ internal static class GetRobotsEndpoint
             return TypedResults.NotFound();
         }
 
-        var homepageId = siteResolutionContext.Site.HomepageId;
-        var culture = siteResolutionContext.Site.CultureInfo;
-        var isPreview = siteResolutionContext.IsPreview;
-        var siteSettingsId = siteResolutionContext.Site.SiteSettingsId;
+        var sites = await siteResolutionService.GetSitesByDomain(siteResolutionContext.Domain);
 
-        string? content;
-
-        if (isPreview)
+        if (sites.Count == 0)
         {
-            var response = await GetRobotsTxtFactory(homepageId, culture, true);
-
-            content = response.Content?.RobotsContent;
+            return TypedResults.NotFound();
         }
-        else
+
+        var isPreview = siteResolutionContext.IsPreview;
+        var fusionCache = fusionCacheProvider.GetCache(CachingConstants.SiteApi.CacheName);
+
+        var contentTasks = sites.Select(x => GetRobotsContent(x.Site)).ToArray();
+        var siteSettingsTasks = sites.Select(x => pagesService.GetPage(x.Site.SiteSettingsId, isPreview, x.Site)).ToArray();
+
+        await Task.WhenAll([.. contentTasks, .. siteSettingsTasks]);
+
+        var robotsContents = contentTasks
+            .Select(x => x.Result)
+            .Where(x => !string.IsNullOrWhiteSpace(x));
+
+        var robotsSitemaps = sites
+            .Zip(siteSettingsTasks)
+            .Select(x => $"Sitemap: {GetSitemapUrl(x.First.Domain, x.Second.Result as ApiSiteSettings)}");
+
+        return TypedResults.Ok(new RobotsTxt
         {
-            var fusionCache = fusionCacheProvider.GetCache(CachingConstants.SiteApi.CacheName);
+            Content = string.Join('\n', robotsContents.Concat(robotsSitemaps))
+        });
+
+        // The override only replaces the scheme and domain, the site's domain path always applies
+        static Uri GetSitemapUrl(SiteDefinitionDomain domain, ApiSiteSettings? settings)
+        {
+            var origin = settings?.Properties.CanonicalDomainOverride ?? $"{domain.Scheme}://{domain.Domain}";
+
+            return new(new(origin), $"{domain.Path}sitemap.xml");
+        }
+
+        async Task<string?> GetRobotsContent(SiteDefinition site)
+        {
+            var homepageId = site.HomepageId;
+            var culture = site.CultureInfo;
+
+            if (isPreview)
+            {
+                var response = await GetRobotsTxtFactory(homepageId, culture, true);
+
+                return response.Content?.RobotsContent;
+            }
 
             var data = await fusionCache.GetOrSetAsync<RobotsData?>(
                 CacheKeyExtensions.GetRobotsKey(homepageId, culture),
@@ -85,49 +118,10 @@ internal static class GetRobotsEndpoint
 
                     return null;
                 },
-                tags: [CachingConstants.SiteApi.Tags.Robots, homepageId.ToString(), culture, siteSettingsId.ToString()]);
+                tags: [CachingConstants.SiteApi.Tags.Robots, homepageId.ToString(), culture, site.SiteSettingsId.ToString()]);
 
-            content = data?.RobotsContent;
+            return data?.RobotsContent;
         }
-
-        if (content is null)
-        {
-            return TypedResults.NotFound();
-        }
-
-        var siteSettings = await pagesService.GetPage(siteResolutionContext.Site.SiteSettingsId) as ApiSiteSettings;
-        var siteDomain = siteResolutionContext.Site.Domains.First();
-        var canonicalDomain = siteSettings?.Properties.CanonicalDomainOverride ?? $"{siteDomain.Scheme}://{siteDomain.Domain}{siteDomain.Path}";
-
-        var sitemapUrls = new List<Uri> { new(new(canonicalDomain), "sitemap.xml") };
-
-        var alternateSites = await siteResolutionService.GetAlternateSites(siteResolutionContext.Site);
-
-        var alternateCanonicalTasks = alternateSites
-            .Select(x => pagesService.GetPage(siteResolutionContext.Site.SiteSettingsId, isPreview, x))
-            .ToArray();
-
-        await Task.WhenAll(alternateCanonicalTasks);
-
-        var alternateSitemapUrls = alternateCanonicalTasks
-            .Select(x => x.Result as ApiSiteSettings)
-            .Zip(alternateSites)
-            .Select(x =>
-            {
-                var alternateDomain = x.Second.Domains.First();
-
-                return x.First?.Properties.CanonicalDomainOverride ?? $"{alternateDomain.Scheme}://{alternateDomain.Domain}{alternateDomain.Path}";
-            })
-            .Select(x => new Uri(new(x), "sitemap.xml"));
-
-        sitemapUrls.AddRange(alternateSitemapUrls);
-
-        var robotsSitemaps = string.Join('\n', sitemapUrls.Select(x => $"Sitemap: {x}"));
-
-        return TypedResults.Ok(new RobotsTxt
-        {
-            Content = $"{content}\n{robotsSitemaps}"
-        });
 
         async Task<IApiResponse<RobotsData>> GetRobotsTxtFactory(Guid factoryHome, string factoryCulture, bool factoryPreview, CancellationToken cancellationToken = default)
         {

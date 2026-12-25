@@ -53,6 +53,7 @@ public static class CachingConfiguration
 
             builder.Services.AddOutputCache(o =>
             {
+                o.AddPolicy(DomainAndPathBasedOutputCachePolicy.PolicyName, DomainAndPathBasedOutputCachePolicy.Instance);
                 o.AddPolicy(SiteBasedOutputCachePolicy.PolicyName, SiteBasedOutputCachePolicy.Instance);
                 o.AddPolicy(SiteAndPathBasedOutputCachePolicy.PolicyName, SiteAndPathBasedOutputCachePolicy.Instance);
                 o.AddPolicy(SiteAndIdBasedOutputCachePolicy.PolicyName, SiteAndIdBasedOutputCachePolicy.Instance);
