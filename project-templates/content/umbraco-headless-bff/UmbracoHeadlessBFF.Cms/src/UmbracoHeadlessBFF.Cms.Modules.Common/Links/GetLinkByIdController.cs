@@ -29,6 +29,6 @@ public sealed class GetLinkByIdController : ControllerBase
     {
         var link = _linkService.GetUriByContentId(id, culture, domain, preview);
 
-        return link is not null ? TypedResults.Ok(new Link{ Url = link }) : TypedResults.NotFound();
+        return link is not null ? TypedResults.Ok(new Link{ Url = link, HomepageId = _linkService.GetHomepageId(id, preview) }) : TypedResults.NotFound();
     }
 }

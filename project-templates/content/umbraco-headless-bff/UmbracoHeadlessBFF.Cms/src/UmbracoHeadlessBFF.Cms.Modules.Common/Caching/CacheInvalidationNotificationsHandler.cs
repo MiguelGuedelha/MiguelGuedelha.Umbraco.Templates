@@ -1,8 +1,10 @@
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Changes;
+using UmbracoHeadlessBFF.Cms.Modules.Common.Umbraco.Models;
 using UmbracoHeadlessBFF.SharedModules.Common.Caching;
 using ZiggyCreatures.Caching.Fusion;
 
@@ -51,19 +53,7 @@ internal sealed class CacheInvalidationNotificationsHandler :
             }
 
             items.Add(content.Key.ToString());
-
-            var changeType = payload.ChangeTypes;
-
-            if (changeType != TreeChangeTypes.RefreshBranch)
-            {
-                continue;
-            }
-
-            var descendants = _contentService
-                .GetPagedDescendants(content.Id, 0, int.MaxValue, out _)
-                .Select(x => x.Key.ToString());
-
-            items.AddRange(descendants);
+            items.AddRange(GetAffectedKeys(content).Select(x => x.ToString()));
         }
 
         await _cmsOutputCache.ClearAsync(token: cancellationToken);
@@ -78,6 +68,23 @@ internal sealed class CacheInvalidationNotificationsHandler :
         }
 
         await _siteApiFusionCache.RemoveByTagAsync(CachingConstants.SiteApi.Tags.GlobalTags, token: cancellationToken);
+    }
+
+    private IEnumerable<Guid> GetAffectedKeys(IContent content)
+    {
+        // Every SiteApi entry is tagged with its homepage, so that one key evicts a whole site
+        if (content.ContentType.Alias is SiteSettings.ModelTypeAlias or SiteDictionary.ModelTypeAlias)
+        {
+            var parent = _contentService.GetById(content.ParentId);
+
+            return parent is null ? [] : [parent.Key];
+        }
+
+        // A parent change can alter the URL or routability of everything below it.
+        // Cached missing links carry no homepage tag, so descendants are needed even under a homepage
+        return _contentService
+            .GetPagedDescendants(content.Id, 0, int.MaxValue, out _)
+            .Select(x => x.Key);
     }
 
     public async Task HandleAsync(DomainCacheRefresherNotification notification, CancellationToken cancellationToken)

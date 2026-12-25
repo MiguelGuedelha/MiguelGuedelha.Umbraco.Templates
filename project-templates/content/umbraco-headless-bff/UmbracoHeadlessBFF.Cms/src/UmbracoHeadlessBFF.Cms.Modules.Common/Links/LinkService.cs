@@ -5,6 +5,7 @@ using Umbraco.Cms.Core.Services.Navigation;
 using UmbracoHeadlessBFF.Cms.Modules.Common.Umbraco.Models;
 using UmbracoHeadlessBFF.SharedModules.Common.Collections;
 using UmbracoHeadlessBFF.SharedModules.Common.Strings;
+using static Umbraco.Extensions.FriendlyPublishedContentExtensions;
 
 namespace UmbracoHeadlessBFF.Cms.Modules.Common.Links;
 
@@ -44,6 +45,9 @@ public sealed class LinkService
             ? GetPreviewUrl(item, culture)
             : GetLiveUrl(item, domain, culture);
     }
+
+    public Guid? GetHomepageId(Guid contentId, bool preview) =>
+        _publishedContentCache.GetById(preview, contentId)?.AncestorOrSelf<Home>()?.Key;
 
     private Uri? GetLiveUrl(IPublishedContent item, string? domain, string culture)
     {

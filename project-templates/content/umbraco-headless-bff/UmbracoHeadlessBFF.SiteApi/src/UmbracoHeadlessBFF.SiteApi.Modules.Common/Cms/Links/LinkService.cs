@@ -44,6 +44,11 @@ public sealed class LinkService
 
                 if (response is { IsSuccessful: true, Content: not null })
                 {
+                    if (response.Content.HomepageId is { } homepageId)
+                    {
+                        ctx.Tags = ctx.Tags?.Append(homepageId.ToString()).ToArray();
+                    }
+
                     return response.Content;
                 }
 
