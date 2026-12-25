@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <UserSecretsId>UmbracoHeadlessBFF-Cms-9cb15381-ae74-415a-985c-98e1f6e779ed</UserSecretsId>
+    <UserSecretsId>UmbracoHeadlessBFF-SiteApi-9cb15381-ae74-415a-985c-98e1f6e779ed</UserSecretsId>
   </PropertyGroup>
 </Project>
