@@ -28,10 +28,24 @@ internal sealed class LinkWithSublinksMapper : ILinkWithSublinksMapper
         var subLinksTasks = model.Properties.SubLinks?.Select(x => _linkMapper.Map(x)).ToArray() ?? [];
         await Task.WhenAll(subLinksTasks);
 
+        var mappedLink = await _linkMapper.Map(link);
+        var sublinks = subLinksTasks.Select(x => x.Result).OfType<Link>().ToArray();
+
+        if (mappedLink is null)
+        {
+            if (sublinks.Length == 0)
+            {
+                return null;
+            }
+
+            // The parent's target is unavailable, but its children still need something to hang from
+            mappedLink = new() { Href = "#", Title = link?.Title };
+        }
+
         return new()
         {
-            Link = await _linkMapper.Map(link),
-            Sublinks = subLinksTasks.Select(x => x.Result).OfType<Link>().ToArray()
+            Link = mappedLink,
+            Sublinks = sublinks
         };
     }
 }

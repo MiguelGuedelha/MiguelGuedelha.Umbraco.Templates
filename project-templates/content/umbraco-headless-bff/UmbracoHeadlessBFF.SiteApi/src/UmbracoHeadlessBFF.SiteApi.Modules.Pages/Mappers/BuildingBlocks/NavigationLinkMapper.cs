@@ -31,10 +31,24 @@ internal sealed class NavigationLinkMapper : INavigationLinkMapper
             .Select(x => _linkWithSublinksMapper.Map(x.Content)).ToArray() ?? [];
         await Task.WhenAll(subLinksTasks);
 
+        var mappedLink = await _linkMapper.Map(link);
+        var sublinks = subLinksTasks.Select(x => x.Result).OfType<LinkWithSublinks>().ToArray();
+
+        if (mappedLink is null)
+        {
+            if (sublinks.Length == 0)
+            {
+                return null;
+            }
+
+            // The parent's target is unavailable, but its children still need something to hang from
+            mappedLink = new() { Href = "#", Title = link?.Title };
+        }
+
         return new()
         {
-            Link = await _linkMapper.Map(link),
-            SubLinks = subLinksTasks.Select(x => x.Result).OfType<LinkWithSublinks>().ToArray()
+            Link = mappedLink,
+            SubLinks = sublinks
         };
     }
 }
