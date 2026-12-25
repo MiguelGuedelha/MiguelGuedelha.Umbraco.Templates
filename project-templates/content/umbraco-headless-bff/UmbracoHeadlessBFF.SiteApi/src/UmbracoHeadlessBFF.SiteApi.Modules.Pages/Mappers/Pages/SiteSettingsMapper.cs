@@ -37,24 +37,24 @@ internal sealed class SiteSettingsMapper : ISiteSettingsMapper
         var headerLogo = model.Properties.HeaderLogo?.FirstOrDefault();
 
         var quickLinkTasks = model.Properties.HeaderQuickLinks?.Select(x => _linkMapper.Map(x)).ToArray() ?? [];
-        await Task.WhenAll(quickLinkTasks);
-
         var navigationTasks = model.Properties.HeaderNavigation?.Items
             .Select(x => _navigationLinkMapper.Map(x.Content)).ToArray() ?? [];
-        await Task.WhenAll(quickLinkTasks);
 
         var footerLogo = model.Properties.FooterLogo?.FirstOrDefault();
 
         var headingWithLinksTasks = model.Properties.FooterLinks?.Items
             .Select(x => _headingWithLinksMapper.Map(x.Content)).ToArray() ?? [];
-        await Task.WhenAll(headingWithLinksTasks);
-
-        var socialLinksData = model.Properties.FooterSocialLinks;
-        var socialLinks = await _headingWithSocialLinksMapper.Map(socialLinksData?.Content);
-
+        var socialLinksTask = _headingWithSocialLinksMapper.Map(model.Properties.FooterSocialLinks?.Content);
         var footnoteLinks = model.Properties.FooterFootnoteLinks?
             .Select(x => _linkMapper.Map(x)).ToArray() ?? [];
-        await Task.WhenAll(footnoteLinks);
+
+        await Task.WhenAll([
+            .. quickLinkTasks,
+            .. navigationTasks,
+            .. headingWithLinksTasks,
+            .. footnoteLinks,
+            socialLinksTask
+        ]);
 
         return new()
         {
@@ -69,7 +69,7 @@ internal sealed class SiteSettingsMapper : ISiteSettingsMapper
             {
                 Logo = footerLogo is not null ? (await _imageMapper.Map(footerLogo))?.Src : null,
                 Links = headingWithLinksTasks.Select(x => x.Result).OfType<HeadingWithLinks>().ToArray(),
-                SocialLinks = socialLinks,
+                SocialLinks = socialLinksTask.Result,
                 Copyright = model.Properties.Copyright,
                 FootnoteLinks = footnoteLinks.Select(x => x.Result).OfType<Link>().ToArray()
             },
