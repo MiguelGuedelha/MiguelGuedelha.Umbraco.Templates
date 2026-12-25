@@ -10,9 +10,27 @@ public abstract class SiteApiOutputCachePolicyBase
 {
     protected static bool CanCacheBase(OutputCacheContext context, SiteResolutionContext siteResolutionContext, [NotNullWhen(true)] out string? siteId)
     {
-        var request = context.HttpContext.Request;
-
         siteId = null;
+
+        if (!CanCacheRequest(context, siteResolutionContext))
+        {
+            return false;
+        }
+
+        try
+        {
+            siteId = siteResolutionContext.SiteId;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    protected static bool CanCacheRequest(OutputCacheContext context, SiteResolutionContext siteResolutionContext)
+    {
+        var request = context.HttpContext.Request;
 
         if (!HttpMethods.IsGet(request.Method)
             && !HttpMethods.IsHead(request.Method)
@@ -29,8 +47,8 @@ public abstract class SiteApiOutputCachePolicyBase
 
         try
         {
-            siteId = siteResolutionContext.SiteId;
-            return true;
+            // Preview responses hold draft content, and the cache key does not tell them apart from public ones
+            return !siteResolutionContext.IsPreview;
         }
         catch
         {
