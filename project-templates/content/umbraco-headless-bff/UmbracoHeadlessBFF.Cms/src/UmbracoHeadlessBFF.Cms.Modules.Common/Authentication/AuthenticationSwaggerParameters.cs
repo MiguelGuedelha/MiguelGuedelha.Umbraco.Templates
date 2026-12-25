@@ -19,15 +19,28 @@ public sealed class AuthenticationSwaggerParameters : IOperationFilter
     {
         operation.Parameters ??= [];
 
-        var apiKeyParameter = operation.Parameters.FirstOrDefault(x => x.Name == DeliveryApiConstants.ApiKeyHeaderName);
+        var existingParameter = operation.Parameters
+            .OfType<OpenApiParameter>()
+            .FirstOrDefault(x => x.Name == DeliveryApiConstants.ApiKeyHeaderName);
 
-        if (apiKeyParameter is null || _deliveryApiSettings.CurrentValue is { PublicAccess: true })
+        // Umbraco already adds the parameter to Delivery API endpoints, so never add a second one
+        if (existingParameter is not null)
         {
+            if (_deliveryApiSettings.CurrentValue is not { PublicAccess: true })
+            {
+                existingParameter.Required = true;
+            }
+
             return;
         }
 
-        var param = apiKeyParameter as OpenApiParameter;
-        param?.Required = true;
+        var requiresApiKey = context.MethodInfo.IsDefined(typeof(ApiKeyAttribute), true) ||
+                             context.MethodInfo.DeclaringType?.IsDefined(typeof(ApiKeyAttribute), true) is true;
+
+        if (!requiresApiKey)
+        {
+            return;
+        }
 
         operation.Parameters.Add(new OpenApiParameter
         {
@@ -36,7 +49,5 @@ public sealed class AuthenticationSwaggerParameters : IOperationFilter
             In = ParameterLocation.Header,
             Required = true,
         });
-
-        return;
     }
 }
