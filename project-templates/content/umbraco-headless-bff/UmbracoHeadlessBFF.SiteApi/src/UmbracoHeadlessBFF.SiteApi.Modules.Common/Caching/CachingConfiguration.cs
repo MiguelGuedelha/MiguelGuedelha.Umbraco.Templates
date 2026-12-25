@@ -39,7 +39,7 @@ public static class CachingConfiguration
 
             if (versioned)
             {
-                cacheBuilder.WithCacheKeyPrefix($"{CachingConstants.SiteApi.OutputCacheName}:{AssemblyVersionExtensions.GetVersion()}:");
+                cacheBuilder.WithCacheKeyPrefix($"{CachingConstants.SiteApi.OutputCacheName}:{AssemblyVersionExtensions.GetSharedVersion()}:");
             }
             else
             {

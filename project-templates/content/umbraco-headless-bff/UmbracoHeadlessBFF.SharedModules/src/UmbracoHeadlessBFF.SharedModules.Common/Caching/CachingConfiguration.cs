@@ -40,7 +40,7 @@ public static class CachingConfiguration
 
             if (versioned)
             {
-                cacheBuilder.WithCacheKeyPrefix($"{cacheName}:{AssemblyVersionExtensions.GetVersion()}:");
+                cacheBuilder.WithCacheKeyPrefix($"{cacheName}:{AssemblyVersionExtensions.GetSharedVersion()}:");
             }
             else
             {

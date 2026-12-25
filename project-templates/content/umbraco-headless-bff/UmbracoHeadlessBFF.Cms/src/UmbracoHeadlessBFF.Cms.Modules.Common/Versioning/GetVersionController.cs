@@ -12,7 +12,7 @@ namespace UmbracoHeadlessBFF.Cms.Modules.Common.Versioning;
 [OutputCache(PolicyName = DefaultOutputCachePolicy.PolicyName)]
 public sealed class GetVersionController : ControllerBase
 {
-    private static readonly string s_version = AssemblyVersionExtensions.GetVersion();
+    private static readonly string s_version = AssemblyVersionExtensions.GetAppVersion();
 
     [HttpGet("")]
     public IActionResult GetVersion()

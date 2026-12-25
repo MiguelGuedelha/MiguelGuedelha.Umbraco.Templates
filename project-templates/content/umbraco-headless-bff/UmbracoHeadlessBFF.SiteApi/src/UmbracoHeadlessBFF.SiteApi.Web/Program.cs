@@ -144,7 +144,7 @@ try
             .WithTags("Debug");
     }
 
-    var version = AssemblyVersionExtensions.GetVersion();
+    var version = AssemblyVersionExtensions.GetAppVersion();
     app.MapGet("/version", () => new { version }).WithTags("Version");
 
     await app.RunAsync();

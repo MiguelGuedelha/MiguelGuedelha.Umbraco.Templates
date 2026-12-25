@@ -36,7 +36,7 @@ public static class CachingConfiguration
 
             if (versioned)
             {
-                cacheBuilder.WithCacheKeyPrefix($"{CachingConstants.Cms.OutputCacheName}:{AssemblyVersionExtensions.GetVersion()}:");
+                cacheBuilder.WithCacheKeyPrefix($"{CachingConstants.Cms.OutputCacheName}:{AssemblyVersionExtensions.GetAppVersion()}:");
             }
             else
             {
