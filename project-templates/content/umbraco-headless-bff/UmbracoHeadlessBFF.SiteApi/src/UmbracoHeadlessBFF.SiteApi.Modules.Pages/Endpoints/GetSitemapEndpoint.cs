@@ -74,7 +74,7 @@ internal static class GetSitemapEndpoint
             CacheKeyExtensions.GetSitemapKey(homepageId, culture),
             async (ctx, ct) =>
             {
-                var response = await GetSitemapFactory(homepageId, culture, true, ct);
+                var response = await GetSitemapFactory(homepageId, culture, false, ct);
 
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {

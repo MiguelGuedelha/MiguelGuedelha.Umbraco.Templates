@@ -79,8 +79,11 @@ public sealed class GetSitemapController : ControllerBase
                                 ?.AbsoluteUri ?? string.Empty
                         };
                     })
+                    .Where(alternate => !string.IsNullOrWhiteSpace(alternate.Href))
                     .ToArray()
-            });
+            })
+            // Pages not published in this culture have no URL
+            .Where(item => !string.IsNullOrWhiteSpace(item.Loc));
 
         return TypedResults.Ok(new SitemapData
         {
