@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Primitives;
+using UmbracoHeadlessBFF.Cms.Modules.Common.Authentication;
 
 namespace UmbracoHeadlessBFF.Cms.Modules.Common.Caching;
 
@@ -60,6 +61,14 @@ public class DefaultOutputCachePolicy : IOutputCachePolicy
 
         if (!HttpMethods.IsGet(request.Method) &&
             !HttpMethods.IsHead(request.Method))
+        {
+            return false;
+        }
+
+        // Cache hits are served before MVC filters run, so the API key has to be checked here too
+        var requiresApiKey = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<ApiKeyAttribute>() is not null;
+
+        if (requiresApiKey && !ApiKeyValidator.IsValid(context.HttpContext))
         {
             return false;
         }
