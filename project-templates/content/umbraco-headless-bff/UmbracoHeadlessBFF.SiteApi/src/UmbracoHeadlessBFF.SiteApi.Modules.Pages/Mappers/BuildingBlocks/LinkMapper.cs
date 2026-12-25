@@ -121,7 +121,7 @@ internal sealed class LinkMapper : ILinkMapper
         var modelQuery = placeholderUri.Query.Replace("?", string.Empty);
 
         var hasQuery = !string.IsNullOrWhiteSpace(linkQuery) || !string.IsNullOrWhiteSpace(modelQuery);
-        var hasBothQueries = !string.IsNullOrWhiteSpace(linkQuery) && string.IsNullOrWhiteSpace(modelQuery);
+        var hasBothQueries = !string.IsNullOrWhiteSpace(linkQuery) && !string.IsNullOrWhiteSpace(modelQuery);
 
         return $"{(hasQuery ? "?" : string.Empty)}{linkQuery}{(hasBothQueries ? "&" : string.Empty)}{modelQuery}";
     }
