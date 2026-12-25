@@ -33,15 +33,20 @@ internal sealed class SpotlightMapper : IComponentMapper
         var cta = apiModel.Properties.Cta?.FirstOrDefault();
         var description = apiModel.Properties.Description;
 
+        var descriptionTask = _richTextMapper.Map(description);
+        var ctaTask = _linkMapper.Map(cta);
+
+        await Task.WhenAll(descriptionTask, ctaTask);
+
         return new Spotlight
         {
             Id = apiModel.Id,
             ContentType = apiModel.ContentType,
             Heading = apiModel.Properties.Heading,
             HeadingSize = apiModel.Properties.HeadingSize,
-            Description = await _richTextMapper.Map(description),
+            Description = descriptionTask.Result,
             Media = await _mediaBlockMapper.Map(media),
-            Cta = await _linkMapper.Map(cta)
+            Cta = ctaTask.Result
         };
     }
 }

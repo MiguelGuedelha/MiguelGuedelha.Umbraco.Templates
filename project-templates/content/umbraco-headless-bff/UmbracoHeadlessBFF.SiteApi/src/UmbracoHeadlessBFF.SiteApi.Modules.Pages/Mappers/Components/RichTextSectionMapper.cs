@@ -28,12 +28,17 @@ internal sealed class RichTextSectionMapper : IComponentMapper
         var link = apiModel.Properties.Cta?.FirstOrDefault();
         var text = apiModel.Properties.Text;
 
+        var textTask = _richTextMapper.Map(text);
+        var ctaTask = _linkMapper.Map(link);
+
+        await Task.WhenAll(textTask, ctaTask);
+
         return new RichTextSection
         {
             Id = apiModel.Id,
             ContentType = apiModel.ContentType,
-            Text = await _richTextMapper.Map(text),
-            Cta = await _linkMapper.Map(link)
+            Text = textTask.Result,
+            Cta = ctaTask.Result
         };
     }
 }

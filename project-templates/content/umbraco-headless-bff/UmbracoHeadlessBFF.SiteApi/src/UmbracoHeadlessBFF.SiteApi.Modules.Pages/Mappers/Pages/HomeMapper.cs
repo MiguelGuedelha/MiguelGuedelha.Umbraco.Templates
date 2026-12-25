@@ -22,16 +22,21 @@ internal sealed class HomeMapper : IPageMapper
             return null;
         }
 
+        var mainContentTask = _basePageMapper.MapMainContent(apiModel);
+        var contextTask = _basePageMapper.MapPageContext(apiModel);
+
+        await Task.WhenAll(mainContentTask, contextTask);
+
         return new Home
         {
             Id = model.Id,
             ContentType = model.ContentType,
             Content = new()
             {
-                MainContent = await _basePageMapper.MapMainContent(apiModel),
+                MainContent = mainContentTask.Result,
                 AdditionalProperties = new()
             },
-            Context = await _basePageMapper.MapPageContext(apiModel)
+            Context = contextTask.Result
         };
     }
 }

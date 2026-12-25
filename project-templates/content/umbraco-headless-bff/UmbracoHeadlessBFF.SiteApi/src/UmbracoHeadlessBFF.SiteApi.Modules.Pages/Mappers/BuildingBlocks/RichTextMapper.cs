@@ -1,5 +1,6 @@
 using HtmlAgilityPack;
 using UmbracoHeadlessBFF.SharedModules.Cms.DeliveryApi.Data;
+using UmbracoHeadlessBFF.SiteApi.Modules.Pages.Models.BuildingBlocks;
 
 namespace UmbracoHeadlessBFF.SiteApi.Modules.Pages.Mappers.BuildingBlocks;
 
@@ -43,6 +44,9 @@ internal sealed class RichTextMapper : IRichTextMapper
             return;
         }
 
+        // Links resolve concurrently, the document is only written to once they have all finished
+        var contentLinks = new List<(HtmlNode Node, Task<Link?> Task)>();
+
         foreach (var link in links)
         {
             var entityType = link.GetAttributeValue("data-link-type", string.Empty);
@@ -60,17 +64,12 @@ internal sealed class RichTextMapper : IRichTextMapper
                     var contentId = link.GetAttributeValue("data-destination-id", string.Empty);
                     if (Guid.TryParse(contentId, out var contentGuid))
                     {
-                        var contentLink = await _linkMapper.Map(new()
+                        contentLinks.Add((link, _linkMapper.Map(new()
                         {
                             DestinationId = contentGuid,
                             LinkType = ApiLinkType.Content,
                             QueryString = anchor
-                        });
-
-                        if (contentLink is not null)
-                        {
-                            link.SetAttributeValue("href", contentLink.Href);
-                        }
+                        })));
                     }
                     break;
 
@@ -84,6 +83,16 @@ internal sealed class RichTextMapper : IRichTextMapper
             }
 
             CleanUpLinkAttributes(link);
+        }
+
+        await Task.WhenAll(contentLinks.Select(x => x.Task));
+
+        foreach (var (node, task) in contentLinks)
+        {
+            if (task.Result is { } contentLink)
+            {
+                node.SetAttributeValue("href", contentLink.Href);
+            }
         }
     }
 

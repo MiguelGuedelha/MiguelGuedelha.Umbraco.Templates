@@ -34,25 +34,26 @@ internal sealed class BasePageMapper
     {
         var site = _siteResolutionContext.Site;
 
-        var alternateSites = await _siteResolutionService.GetAlternateSites(site);
-
         var seo = model.Properties as IApiSeoSettingsProperties;
 
-        var siteSettings = await _pagesService.GetPage(site.SiteSettingsId) as ApiSiteSettings;
+        var alternateSitesTask = _siteResolutionService.GetAlternateSites(site);
+        var siteSettingsTask = MapSiteSettings(site.SiteSettingsId);
+        var seoTask = _seoMapper.Map(seo);
+        var breadcrumbsTask = MapBreadcrumbs(model);
+
+        await Task.WhenAll(alternateSitesTask, siteSettingsTask, seoTask, breadcrumbsTask);
 
         return new()
         {
-            Seo = await _seoMapper.Map(seo),
-            SiteSettings = siteSettings is not null
-                ? await _siteSettingsMapper.Map(siteSettings)
-                : null,
-            Breadcrumbs = await MapBreadcrumbs(model),
+            Seo = seoTask.Result,
+            SiteSettings = siteSettingsTask.Result,
+            Breadcrumbs = breadcrumbsTask.Result,
             SiteResolution = new()
             {
                 Locale = site.CultureInfo,
                 Domain = site.Domains.First().Domain,
                 Subpath = site.Domains.First().Path,
-                AlternateLanguages = alternateSites.Select(x => new AlternateSites
+                AlternateLanguages = alternateSitesTask.Result.Select(x => new AlternateSites
                 {
                     Locale = x.CultureInfo,
                     Domain = x.Domains.First().Domain,
@@ -60,6 +61,15 @@ internal sealed class BasePageMapper
                 }).ToArray()
             }
         };
+    }
+
+    private async Task<SiteSettings?> MapSiteSettings(Guid siteSettingsId)
+    {
+        var siteSettings = await _pagesService.GetPage(siteSettingsId) as ApiSiteSettings;
+
+        return siteSettings is not null
+            ? await _siteSettingsMapper.Map(siteSettings)
+            : null;
     }
 
     public async Task<IReadOnlyCollection<ILayout>> MapMainContent<T>(IApiContent<T> model)
