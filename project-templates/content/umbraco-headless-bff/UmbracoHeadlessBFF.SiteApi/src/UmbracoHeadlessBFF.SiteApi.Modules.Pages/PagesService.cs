@@ -110,9 +110,12 @@ internal sealed class PagesService : IPagesService
             return null;
         }
 
+        // Only the leading domain path is swapped out, later segments can legitimately repeat it
+        var relativePath = sanitizedPath[matchingDomain.Path.Length..];
+
         var deliveryApiPath = requestSite.RootId == requestSite.HomepageId
-            ? sanitizedPath.Replace(matchingDomain.Path, "/").SanitisePath()
-            : sanitizedPath.Replace(matchingDomain.Path, requestSite.BasePath).SanitisePath();
+            ? $"/{relativePath}".SanitisePath()
+            : $"{requestSite.BasePath}{relativePath}".SanitisePath();
 
         if (requestPreview)
         {
@@ -120,7 +123,7 @@ internal sealed class PagesService : IPagesService
             return response.Content;
         }
 
-        var redirectPath = sanitizedPath.Replace(matchingDomain.Path, "/");
+        var redirectPath = $"/{relativePath}";
 
         var redirect = await _fusionCache.GetOrSetAsync<RedirectLink?>(
             CacheKeyExtensions.GetRedirectKey(homepageId, culture, sanitizedPath),
