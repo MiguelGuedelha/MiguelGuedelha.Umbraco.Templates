@@ -22,7 +22,7 @@
   "preferNameDirectory": true,
   "primaryOutputs": [
     {
-      "path": "UmbracoHeadlessBFF.sln"
+      "path": "UmbracoHeadlessBFF.slnx"
     }
   ],
   "shortName": "umbraco-headless-bff",
