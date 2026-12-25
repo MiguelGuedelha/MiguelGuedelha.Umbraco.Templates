@@ -28,6 +28,19 @@ jobs:
         working-directory: ./project-templates
         run: dotnet pack -p:PackageVersion=${{ env.VERSION }} -o artifacts
 
+      # The AppHost uses the CLI bundle. --quality release takes the latest stable release.
+      # The script has no prompts and adds the CLI to GITHUB_PATH itself
+      - name: Install Aspire CLI
+        shell: bash
+        run: curl -fsSL https://aspire.dev/install.sh | bash -s -- --quality release
+
+      - name: Build a generated project
+        run: |
+          dotnet new install project-templates/artifacts/*.nupkg
+          dotnet new umbraco-headless-bff -n SmokeTest -o "$RUNNER_TEMP/smoke"
+          cd "$RUNNER_TEMP/smoke"
+          dotnet build SmokeTest.slnx
+
       - name: Publish
         if: ${{ github.event_name != 'workflow_dispatch' }}
         working-directory: ./project-templates/artifacts
