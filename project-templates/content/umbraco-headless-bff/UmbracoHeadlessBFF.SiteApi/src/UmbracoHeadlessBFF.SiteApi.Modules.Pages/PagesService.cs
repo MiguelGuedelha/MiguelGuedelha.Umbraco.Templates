@@ -57,23 +57,32 @@ internal sealed class PagesService : IPagesService
 
         if (isPreview ?? _siteResolutionContext.IsPreview)
         {
-            return (await GetPageByIdFactory(id, true, requestSite)).Content;
+            return await GetSitePage(true);
         }
 
         return await _fusionCache.GetOrSetAsync<IApiContent?>(
             CacheKeyExtensions.GetPageByIdKey(homepageId, culture, id),
             async (ctx, ct) =>
             {
-                var response = await GetPageByIdFactory(id, false, requestSite, ct);
+                var content = await GetSitePage(false, ct);
 
-                if (response.Content is null)
+                if (content is null)
                 {
                     ctx.Options.SetAllDurations(_siteApiCachingOptions.Default.NullDuration);
                 }
 
-                return response.Content;
+                return content;
             },
             tags: [CachingConstants.SiteApi.Tags.Pages, id.ToString(), homepageId.ToString(), culture, siteSettingsId.ToString(), dictionaryId.ToString()]);
+
+        async Task<IApiContent?> GetSitePage(bool preview, CancellationToken cancellationToken = default)
+        {
+            var content = (await GetPageByIdFactory(id, preview, requestSite, cancellationToken)).Content;
+
+            return content is not null && await BelongsToSite(id, requestSite, preview, cancellationToken)
+                ? content
+                : null;
+        }
 
         async Task<IApiResponse<IApiContent>> GetPageByIdFactory(Guid factoryId, bool factoryPreview, SiteDefinition factorySite, CancellationToken cancellationToken = default)
         {
@@ -92,6 +101,34 @@ internal sealed class PagesService : IPagesService
 
             throw new SiteApiException((int?)response.StatusCode, response.ReasonPhrase);
         }
+    }
+
+    // The Delivery API resolves any page in the site group, which can hold several sites
+    private async Task<bool> BelongsToSite(Guid pageId, SiteDefinition site, bool preview, CancellationToken cancellationToken)
+    {
+        // The CMS picks the settings and dictionary from under the homepage, so those need no lookup
+        if (site.RootId == site.HomepageId
+            || pageId == site.HomepageId
+            || pageId == site.SiteSettingsId
+            || pageId == site.DictionaryId)
+        {
+            return true;
+        }
+
+        var response = await _umbracoDeliveryApi.GetContent(
+            fetch: $"ancestors:{pageId}",
+            take: 100,
+            acceptLanguage: site.CultureInfo,
+            preview: preview,
+            startItem: site.RootId.ToString(),
+            cancellationToken: cancellationToken);
+
+        if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+        {
+            throw new SiteApiException((int?)response.StatusCode, response.ReasonPhrase);
+        }
+
+        return response.Content?.Items.Any(x => x.Id == site.HomepageId) is true;
     }
 
     public async Task<IApiContent?> GetPage(string path, bool? isPreview = null, SiteDefinition? site = null)
