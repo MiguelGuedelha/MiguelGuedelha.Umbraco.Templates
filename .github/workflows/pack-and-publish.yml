@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 env:
   VERSION: ${{ github.event_name != 'workflow_dispatch' && github.ref_name || '0.0.0-debug' }}
@@ -40,8 +41,14 @@ jobs:
           dotnet new umbraco-headless-bff -n SmokeTest -o "$RUNNER_TEMP/smoke"
           cd "$RUNNER_TEMP/smoke"
           dotnet build SmokeTest.slnx
+      - name: NuGet login (OIDC → temp API key)
+        if: ${{ github.event_name != 'workflow_dispatch' }}
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USERNAME }}
 
       - name: Publish
         if: ${{ github.event_name != 'workflow_dispatch' }}
         working-directory: ./project-templates/artifacts
-        run: dotnet nuget push *.nupkg -s 'https://api.nuget.org/v3/index.json' --skip-duplicate -n -k ${{ secrets.NUGET_API_KEY }}
+        run: dotnet nuget push *.nupkg -s 'https://api.nuget.org/v3/index.json' --skip-duplicate -n --api-key ${{steps.login.outputs.NUGET_API_KEY}}
